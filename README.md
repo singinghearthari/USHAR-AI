@@ -504,6 +504,6 @@ npm run build
 
 ## License & Emergency Advisory
 
-Released under the **[MIT License](./LICENSE)** — Copyright © 2026 Hariharan.
+Released under the **[MIT License](./LICENSE)** — Copyright © 2026 Hariharan J.
 
 > **Emergency Cyber Fraud Resources (India):** If you have suffered unauthorized financial debit, shared an OTP/UPI PIN, or installed a suspicious `.apk` / remote-access app, call **1930** immediately and report at [cybercrime.gov.in](https://cybercrime.gov.in). For attempted scam calls, SMS, or WhatsApp lures with no financial loss, report within 30 days on **DoT Sanchar Saathi Chakshu** ([sancharsaathi.gov.in/sfc](https://sancharsaathi.gov.in/sfc)). Unresolved bank liability disputes can be escalated to the **RBI Integrated Ombudsman** ([cms.rbi.org.in](https://cms.rbi.org.in) • **14448**).
