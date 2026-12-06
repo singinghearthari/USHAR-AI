@@ -1,0 +1,229 @@
+rules_version = '2';
+
+// ============================================================================
+// USHAR AI — Firebase Security Rules (Least-Privilege & Fail-Closed Default)
+// ============================================================================
+// Architecture Note:
+//   * USHAR AI uses Firebase Spark for Authentication (Google Sign-In +
+//     Anonymous Guest Demo) and Firebase Cloud Messaging (FCM Web Push).
+//   * Core relational records (`scans`, `retroactive_watches`,
+//     `family_guardians`, `community_threats`) reside in Supabase PostgreSQL
+//     with Row-Level Security (`supabase/migrations/001_ushar_core.sql`).
+//   * Because `NEXT_PUBLIC_FIREBASE_*` keys are intentionally public in browser
+//     bundles, these rules lock down every Firestore path by default and enforce
+//     strict owner isolation, field-level schema validation, and server-only
+//     write guards across any client-accessible collections.
+//
+// Firebase CLI wiring (`firebase.json`):
+//   { "firestore": { "rules": "firebase.rules" } }
+// ============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ------------------------------------------------------------------------
+    // Shared Authentication, Ownership & Schema Helpers
+    // ------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid is string;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidLanguage(lang) {
+      return lang in ['en', 'ta', 'hi'];
+    }
+
+    function isValidInputType(inputType) {
+      return inputType in ['text', 'url', 'image', 'qr', 'audio', 'apk', 'pdf'];
+    }
+
+    function isValidRiskLevel(riskLevel) {
+      return riskLevel in [
+        'SAFE',
+        'SUSPICIOUS',
+        'HIGH_RISK_SCAM',
+        'CRITICAL_EMERGENCY'
+      ];
+    }
+
+    function isValidSynthIdStatus(status) {
+      return status in [
+        'NOT_APPLICABLE',
+        'SYNTHID_DETECTED',
+        'C2PA_VERIFIED',
+        'NO_WATERMARK_INCONCLUSIVE',
+        'CONTEXT_MISMATCH_SYNTHETIC'
+      ];
+    }
+
+    function isValidPortalRoute(route) {
+      return route in ['NONE', 'CHAKSHU', 'CYBERCRIME_1930'];
+    }
+
+    function isValidScanDoc(data, expectedUserId) {
+      return data.keys().hasAll([
+          'userId',
+          'inputType',
+          'maskedPayload',
+          'riskLevel',
+          'riskScore',
+          'synthidStatus',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'inputType',
+          'maskedPayload',
+          'riskLevel',
+          'riskScore',
+          'scamCategory',
+          'portalRoute',
+          'synthidStatus',
+          'latencyMs',
+          'redactionCount',
+          'createdAt'
+        ]) &&
+        data.userId == expectedUserId &&
+        isValidInputType(data.inputType) &&
+        isNonEmptyString(data.maskedPayload, 32000) &&
+        isValidRiskLevel(data.riskLevel) &&
+        data.riskScore is int &&
+        data.riskScore >= 0 &&
+        data.riskScore <= 100 &&
+        isValidSynthIdStatus(data.synthidStatus) &&
+        data.createdAt is timestamp &&
+        isOptionalString(data, 'scamCategory', 160) &&
+        (!('portalRoute' in data) || isValidPortalRoute(data.portalRoute)) &&
+        (!('latencyMs' in data) || (data.latencyMs is int && data.latencyMs >= 0)) &&
+        (!('redactionCount' in data) || (data.redactionCount is int && data.redactionCount >= 0));
+    }
+
+    function isValidGuardianDoc(data, expectedUserId) {
+      return data.keys().hasAll([
+          'userId',
+          'guardianName',
+          'guardianContact',
+          'alertThreshold'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'guardianName',
+          'guardianContact',
+          'fcmToken',
+          'alertThreshold',
+          'updatedAt'
+        ]) &&
+        data.userId == expectedUserId &&
+        isNonEmptyString(data.guardianName, 120) &&
+        isNonEmptyString(data.guardianContact, 160) &&
+        isOptionalString(data, 'fcmToken', 512) &&
+        data.alertThreshold is int &&
+        data.alertThreshold >= 0 &&
+        data.alertThreshold <= 100 &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    // ------------------------------------------------------------------------
+    // 1. User-Scoped Collections (/users/{userId}/...)
+    // ------------------------------------------------------------------------
+    match /users/{userId} {
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId) &&
+        request.resource.data.keys().hasOnly([
+          'preferredLanguage',
+          'displayName',
+          'updatedAt'
+        ]) &&
+        (!('preferredLanguage' in request.resource.data) ||
+          isValidLanguage(request.resource.data.preferredLanguage)) &&
+        isOptionalString(request.resource.data, 'displayName', 100) &&
+        (!('updatedAt' in request.resource.data) ||
+          request.resource.data.updatedAt is timestamp);
+
+      // Private FCM Web Push tokens (never readable by other users)
+      match /fcmTokens/{tokenId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) &&
+          request.resource.data.keys().hasAll(['token', 'updatedAt']) &&
+          request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt']) &&
+          isNonEmptyString(request.resource.data.token, 512) &&
+          isOptionalString(request.resource.data, 'platform', 32) &&
+          request.resource.data.updatedAt is timestamp;
+      }
+
+      // PII-masked client scan logs (immutable after creation)
+      match /scans/{scanId} {
+        allow read, delete: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidScanDoc(request.resource.data, userId);
+        allow update: if false;
+      }
+
+      // Trusted Family Guardian contacts
+      match /guardians/{guardianId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) &&
+          isValidGuardianDoc(request.resource.data, userId);
+      }
+
+      // 48-hour retroactive watches (read-only for owner; written by Admin SDK)
+      match /retroactiveWatches/{watchId} {
+        allow read: if isOwner(userId);
+        allow write: if false;
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // 2. Root Collections (Mirroring Supabase RLS Boundaries)
+    // ------------------------------------------------------------------------
+    match /scans/{scanId} {
+      allow read, delete: if isSignedIn() &&
+        resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() &&
+        isValidScanDoc(request.resource.data, request.auth.uid);
+      allow update: if false;
+    }
+
+    match /retroactive_watches/{watchId} {
+      allow read: if isSignedIn() &&
+        resource.data.userId == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /family_guardians/{guardianId} {
+      allow read, delete: if isSignedIn() &&
+        resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() &&
+        isValidGuardianDoc(request.resource.data, request.auth.uid);
+      allow update: if isSignedIn() &&
+        resource.data.userId == request.auth.uid &&
+        isValidGuardianDoc(request.resource.data, request.auth.uid);
+    }
+
+    // Publicly readable anonymized India threat feed; server-only writes
+    match /community_threats/{threatId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // ------------------------------------------------------------------------
+    // 3. Global Fail-Closed Catch-All (Deny All Undeclared Paths)
+    // ------------------------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

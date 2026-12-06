@@ -1,0 +1,288 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --font-sans: "Plus Jakarta Sans", "Inter", "Segoe UI", "Noto Sans Tamil", "Latha", "Vijaya", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #070A10;
+  background-image:
+    radial-gradient(ellipse 75% 42% at 50% -8%, rgba(16, 185, 129, 0.11), transparent 64%),
+    radial-gradient(ellipse 55% 36% at 88% 14%, rgba(6, 182, 212, 0.08), transparent 60%),
+    linear-gradient(180deg, #090D15 0%, #05070C 100%);
+  color: #f1f5f9;
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+/* Precision anodized instrument matrix backdrop */
+.ushar-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* ============================================================================
+ * Tactile Skeuomorphic Hardware Surfaces (CSS-only, zero heavy WebGL)
+ * ============================================================================ */
+
+/* Brushed dark anodized titanium / gunmetal console plate */
+.chassis-plate {
+  position: relative;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(145deg, #161C28 0%, #0D1119 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.8),
+    0 18px 36px -12px rgba(0, 0, 0, 0.85);
+}
+
+.chassis-plate::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+}
+
+/* Sunken smoked-glass display cavity */
+.recessed-well {
+  position: relative;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(0, 0, 0, 0.9);
+  background: #06090F;
+  box-shadow:
+    inset 0 4px 12px rgba(0, 0, 0, 0.9),
+    inset 0 1px 2px rgba(0, 0, 0, 0.95),
+    0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* 3D beveled mechanical keycap with press physics */
+.tactile-btn {
+  border-radius: 0.65rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(180deg, #242D3E 0%, #141A25 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 4px 0 #05080E,
+    0 8px 16px rgba(0, 0, 0, 0.6);
+  transition: transform 90ms ease, box-shadow 90ms ease, border-color 140ms ease, filter 140ms ease;
+}
+
+.tactile-btn:hover:not(:disabled) {
+  border-color: rgba(148, 163, 184, 0.35);
+  filter: brightness(1.08);
+}
+
+.tactile-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 2px 0 #05080E,
+    0 4px 8px rgba(0, 0, 0, 0.55);
+}
+
+/* Latched/depressed state for interlocking radio keycaps */
+.tactile-btn-latched {
+  border-radius: 0.65rem;
+  border: 1px solid rgba(52, 211, 153, 0.48);
+  background: linear-gradient(180deg, #0D1522 0%, #09101B 100%);
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.85),
+    0 1px 0 #05080E,
+    0 0 16px rgba(16, 185, 129, 0.18);
+  transition: transform 90ms ease, box-shadow 90ms ease, border-color 140ms ease;
+}
+
+/* Illuminated polycarbonate emerald primary launch key */
+.tactile-btn-emerald {
+  border-radius: 0.7rem;
+  border: 1px solid rgba(167, 243, 208, 0.45);
+  background: linear-gradient(180deg, #34D399 0%, #10B981 55%, #059669 100%);
+  color: #022C22;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    0 4px 0 #064E3B,
+    0 10px 22px rgba(16, 185, 129, 0.28);
+  transition: transform 90ms ease, box-shadow 90ms ease, filter 140ms ease;
+}
+
+.tactile-btn-emerald:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+
+.tactile-btn-emerald:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 2px 0 #064E3B,
+    0 4px 10px rgba(16, 185, 129, 0.24);
+}
+
+/* Illuminated polycarbonate crimson emergency key */
+.tactile-btn-danger {
+  border-radius: 0.7rem;
+  border: 1px solid rgba(254, 202, 202, 0.38);
+  background: linear-gradient(180deg, #F87171 0%, #EF4444 55%, #B91C1C 100%);
+  color: #FFFFFF;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 4px 0 #7F1D1D,
+    0 10px 22px rgba(239, 68, 68, 0.28);
+  transition: transform 90ms ease, box-shadow 90ms ease, filter 140ms ease;
+}
+
+.tactile-btn-danger:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+
+.tactile-btn-danger:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 2px 0 #7F1D1D,
+    0 4px 10px rgba(239, 68, 68, 0.24);
+}
+
+/* Domed 8px hardware LED pip indicators */
+.led-pip {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  border: 1px solid rgba(0, 0, 0, 0.65);
+  background: radial-gradient(circle at 32% 30%, #94a3b8 0%, #334155 55%, #0f172a 100%);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25);
+}
+
+.led-pip-emerald {
+  background: radial-gradient(circle at 32% 30%, #ecfdf5 0%, #34d399 42%, #047857 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    0 0 8px rgba(16, 185, 129, 0.85);
+}
+
+.led-pip-cyan {
+  background: radial-gradient(circle at 32% 30%, #f0f9ff 0%, #38bdf8 42%, #0369a1 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    0 0 8px rgba(56, 189, 248, 0.85);
+}
+
+.led-pip-amber {
+  background: radial-gradient(circle at 32% 30%, #fffbeb 0%, #fbbf24 42%, #b45309 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    0 0 8px rgba(245, 158, 11, 0.85);
+}
+
+.led-pip-red {
+  background: radial-gradient(circle at 32% 30%, #fef2f2 0%, #f87171 42%, #b91c1c 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    0 0 9px rgba(239, 68, 68, 0.9);
+}
+
+/* Precision 6px hex-bolt / corner screw detail */
+.hardware-screw {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 35%, #64748b 0%, #1e293b 58%, #090d16 100%);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.25),
+    0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Anodized containment hazard-stripe metallic trim */
+.hazard-bay {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(239, 68, 68, 0.2),
+    rgba(239, 68, 68, 0.2) 10px,
+    rgba(10, 14, 22, 0.92) 10px,
+    rgba(10, 14, 22, 0.92) 20px
+  );
+}
+
+/* Keep legacy class aliases cleanly mapped to new hardware aesthetics */
+.ushar-panel {
+  position: relative;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(145deg, #161C28 0%, #0D1119 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.8),
+    0 18px 36px -12px rgba(0, 0, 0, 0.85);
+}
+
+.ushar-subcard {
+  border-radius: 0.75rem;
+  border: 1px solid rgba(0, 0, 0, 0.9);
+  background: #06090F;
+  box-shadow:
+    inset 0 4px 12px rgba(0, 0, 0, 0.9),
+    inset 0 1px 2px rgba(0, 0, 0, 0.95),
+    0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+@keyframes phosphorSweep {
+  0% {
+    transform: translateX(-45%);
+  }
+  100% {
+    transform: translateX(180%);
+  }
+}
+
+.phosphor-scanbar {
+  animation: phosphorSweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phosphor-scanbar {
+    animation: none;
+    transform: translateX(25%);
+  }
+}
+
+/* Thin anodized scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #05070C;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1E2736;
+  border-radius: 9999px;
+  border: 2px solid #05070C;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}
+
+code,
+pre,
+.font-mono {
+  font-family: var(--font-mono);
+}

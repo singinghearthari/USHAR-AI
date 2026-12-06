@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 240" width="920" height="240" fill="none">
+  <defs>
+    <radialGradient id="wmBg" cx="34%" cy="18%" r="82%">
+      <stop offset="0%" stop-color="#112240" />
+      <stop offset="46%" stop-color="#060e1e" />
+      <stop offset="100%" stop-color="#02050f" />
+    </radialGradient>
+    <linearGradient id="wmCardStroke" x1="16" y1="16" x2="208" y2="208" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6ee7b7" stop-opacity="0.7" />
+      <stop offset="50%" stop-color="#334155" stop-opacity="0.7" />
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.65" />
+    </linearGradient>
+    <linearGradient id="wmRim" x1="56" y1="38" x2="174" y2="196" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#d1fae5" />
+      <stop offset="30%" stop-color="#34d399" />
+      <stop offset="70%" stop-color="#06b6d4" />
+      <stop offset="100%" stop-color="#38bdf8" />
+    </linearGradient>
+    <linearGradient id="wmWingL" x1="68" y1="68" x2="114" y2="170" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#d1fae5" />
+      <stop offset="40%" stop-color="#34d399" />
+      <stop offset="100%" stop-color="#0369a1" />
+    </linearGradient>
+    <linearGradient id="wmWingR" x1="160" y1="68" x2="114" y2="170" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#e0f2fe" />
+      <stop offset="40%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#047857" />
+    </linearGradient>
+    <linearGradient id="wmTextGrad" x1="250" y1="70" x2="620" y2="140" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="65%" stop-color="#e2e8f0" />
+      <stop offset="100%" stop-color="#a7f3d0" />
+    </linearGradient>
+    <linearGradient id="wmAiChip" x1="568" y1="70" x2="650" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34d399" />
+      <stop offset="100%" stop-color="#38bdf8" />
+    </linearGradient>
+  </defs>
+
+  <!-- Emblem Card -->
+  <rect x="16" y="16" width="208" height="208" rx="48" fill="url(#wmBg)" stroke="url(#wmCardStroke)" stroke-width="2.5" />
+  <path
+    d="M120 38 L178 58 L186 70 L186 118 C186 158 156 184 120 201 C84 184 54 158 54 118 L54 70 L62 58 Z"
+    fill="#071122"
+    stroke="url(#wmRim)"
+    stroke-width="3.5"
+    stroke-linejoin="round"
+  />
+  <path d="M68 72 L87 83 L84 115 C84 136 96 150 119 161 L119 179 C83 163 68 140 68 111 Z" fill="url(#wmWingL)" />
+  <path d="M172 72 L153 83 L156 115 C156 136 144 150 121 161 L121 179 C157 163 172 140 172 111 Z" fill="url(#wmWingR)" />
+  <path d="M120 156 L123 162 L120 182 L117 162 Z" fill="#ecfdf5" />
+  <path
+    d="M95 99 C104 87 113 85 120 85 C127 85 136 87 145 99 C136 111 127 113 120 113 C113 113 104 111 95 99 Z"
+    fill="#020617"
+    stroke="#6ee7b7"
+    stroke-width="2.2"
+  />
+  <path d="M120 89 L123 96 L130 99 L123 102 L120 109 L117 102 L110 99 L117 96 Z" fill="#ffffff" />
+
+  <!-- Wordmark -->
+  <text x="256" y="118" fill="url(#wmTextGrad)" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="74" font-weight="900" letter-spacing="6">
+    USHAR
+  </text>
+
+  <!-- Luminous AI Pill -->
+  <rect x="574" y="64" width="84" height="58" rx="14" fill="#062027" stroke="url(#wmAiChip)" stroke-width="2.5" />
+  <text x="616" y="106" text-anchor="middle" fill="#6ee7b7" font-family="JetBrains Mono, Consolas, monospace" font-size="34" font-weight="800" letter-spacing="2">
+    AI
+  </text>
+
+  <!-- Tagline & Subhead -->
+  <text x="258" y="156" fill="#34d399" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="22" font-weight="700" letter-spacing="1.2">
+    ONE STEP AHEAD OF SCAMMERS
+  </text>
+  <text x="258" y="186" fill="#94a3b8" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="16" font-weight="500">
+    Unified Scam Hunting &amp; Autonomous Response • Detect. Explain. Contain.
+  </text>
+</svg>

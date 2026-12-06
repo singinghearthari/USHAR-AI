@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <radialGradient id="favBg" cx="36%" cy="22%" r="78%">
+      <stop offset="0%" stop-color="#112240" />
+      <stop offset="56%" stop-color="#050b18" />
+      <stop offset="100%" stop-color="#02050f" />
+    </radialGradient>
+    <linearGradient id="favRim" x1="80" y1="48" x2="432" y2="464" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#d1fae5" />
+      <stop offset="32%" stop-color="#34d399" />
+      <stop offset="68%" stop-color="#06b6d4" />
+      <stop offset="100%" stop-color="#38bdf8" />
+    </linearGradient>
+    <linearGradient id="favWingL" x1="120" y1="136" x2="256" y2="404" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#d1fae5" />
+      <stop offset="45%" stop-color="#34d399" />
+      <stop offset="100%" stop-color="#059669" />
+    </linearGradient>
+    <linearGradient id="favWingR" x1="392" y1="136" x2="256" y2="404" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#e0f2fe" />
+      <stop offset="45%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#0284c7" />
+    </linearGradient>
+  </defs>
+
+  <!-- Crisp dark rounded square container -->
+  <rect x="8" y="8" width="496" height="496" rx="116" fill="url(#favBg)" stroke="#1e293b" stroke-width="8" />
+
+  <!-- Bold High-Contrast Shield Perimeter -->
+  <path
+    d="M256 48 L412 104 L432 134 L432 254 C432 356 354 424 256 466 C158 424 80 356 80 254 L80 134 L100 104 Z"
+    fill="#061022"
+    stroke="url(#favRim)"
+    stroke-width="20"
+    stroke-linejoin="round"
+  />
+
+  <!-- Sleek High-Contrast Stealth "U" Crest (generous gap around Sentinel Eye) -->
+  <path
+    d="M120 134 L168 164 L160 246 C160 298 192 334 252 360 L252 408 C158 366 120 306 120 232 Z"
+    fill="url(#favWingL)"
+  />
+  <path
+    d="M392 134 L344 164 L352 246 C352 298 320 334 260 360 L260 408 C354 366 392 306 392 232 Z"
+    fill="url(#favWingR)"
+  />
+
+  <!-- Crisp Keel Seam Accent -->
+  <path d="M256 346 L264 364 L256 414 L248 364 Z" fill="#ecfdf5" />
+
+  <!-- Bold Vigilant Eye & Spark Pupil (clear breathing space at 16px/32px) -->
+  <path
+    d="M192 204 C216 172 238 166 256 166 C274 166 296 172 320 204 C296 236 274 242 256 242 C238 242 216 236 192 204 Z"
+    fill="#020617"
+    stroke="#6ee7b7"
+    stroke-width="11"
+    stroke-linejoin="round"
+  />
+  <path d="M256 174 L268 194 L288 204 L268 214 L256 234 L244 214 L224 204 L244 194 Z" fill="#ffffff" />
+</svg>
