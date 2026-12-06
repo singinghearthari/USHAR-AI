@@ -31,6 +31,10 @@ import type {
   ScanVerdictResult,
 } from "@/lib/ai/huntingOrchestrator";
 import type { BuiltJudgePresetPayload } from "@/lib/demo/judgePresets";
+import {
+  extractLightweightApkFromBlob,
+  MAX_SERVERLESS_UPLOAD_BYTES,
+} from "@/lib/forensics/apkClientExtractor";
 import { inspectUpiQrBlobInBrowser } from "@/lib/forensics/upiQrInspector";
 import {
   runOfflineHeuristicScan,
@@ -67,6 +71,8 @@ interface AttachedAsset {
   mimeType: string;
   base64DataUrl: string;
   sizeBytes: number;
+  payloadSizeBytes?: number;
+  manifestExtractedOnly?: boolean;
 }
 
 interface AgentUiStatus {
@@ -122,6 +128,13 @@ const INITIAL_AGENTS: AgentUiStatus[] = [
     summary: "Standby — ready for verdict routing.",
   },
 ];
+
+function formatAssetSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
 
 function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -180,6 +193,7 @@ export function UnifiedScanner({
   const [rawText, setRawText] = useState("");
   const [explicitUrl, setExplicitUrl] = useState("");
   const [asset, setAsset] = useState<AttachedAsset | null>(null);
+  const [preparingAsset, setPreparingAsset] = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const [showMaskedInspector, setShowMaskedInspector] = useState(false);
 
@@ -446,6 +460,11 @@ export function UnifiedScanner({
         });
 
         if (!response.ok || !response.body) {
+          if (response.status === 413) {
+            throw new Error(
+              "Request payload exceeds the 4.5 MB serverless upload limit. For large .apk files, upload the .apk directly so USHAR extracts only AndroidManifest.xml locally.",
+            );
+          }
           const errText = await response.text();
           throw new Error(errText || `Scan failed (${response.status})`);
         }
@@ -588,37 +607,93 @@ export function UnifiedScanner({
     forcedKind?: AttachedAsset["kind"],
   ) {
     setScanError(null);
-    const dataUrl = await fileToDataUrl(file);
     const lowerName = file.name.toLowerCase();
+    const isApkOrZip =
+      forcedKind === "apk" ||
+      lowerName.endsWith(".apk") ||
+      lowerName.endsWith(".zip");
 
-    let kind: AttachedAsset["kind"] = forcedKind ?? "image";
-    if (!forcedKind) {
-      if (lowerName.endsWith(".apk") || lowerName.endsWith(".zip")) {
-        kind = "apk";
-      } else if (
-        file.type.startsWith("audio/") ||
-        /\.(mp3|wav|ogg|m4a|aac)$/.test(lowerName)
-      ) {
-        kind = "audio";
-      } else if (file.type === "application/pdf" || lowerName.endsWith(".pdf")) {
-        kind = "pdf";
-      } else if (file.type.startsWith("image/")) {
-        const qrCheck = await inspectUpiQrBlobInBrowser(file);
-        kind = qrCheck.ok ? "qr" : "image";
+    if (isApkOrZip) {
+      setPreparingAsset(file.name);
+      try {
+        const extracted = await extractLightweightApkFromBlob(file, file.name);
+        if (!extracted.ok) {
+          setScanError(extracted.error.message);
+          return;
+        }
+
+        setAsset({
+          kind: "apk",
+          fileName: file.name,
+          mimeType: file.type || "application/vnd.android.package-archive",
+          base64DataUrl: `data:application/vnd.android.package-archive;base64,${extracted.lightweightBase64}`,
+          sizeBytes: extracted.originalSizeBytes,
+          payloadSizeBytes: extracted.lightweightSizeBytes,
+          manifestExtractedOnly:
+            extracted.extractionMode === "SLICE_MANIFEST_ONLY",
+        });
+        setSelectedMode("apk");
+      } catch (err) {
+        setScanError(
+          err instanceof Error
+            ? err.message
+            : `Failed to extract AndroidManifest.xml from "${file.name}".`,
+        );
+      } finally {
+        setPreparingAsset(null);
       }
+      return;
     }
 
-    setAsset({
-      kind,
-      fileName: file.name,
-      mimeType: file.type || "application/octet-stream",
-      base64DataUrl: dataUrl,
-      sizeBytes: file.size,
-    });
-    if (kind === "apk" || kind === "audio" || kind === "qr") {
-      setSelectedMode(kind);
-    } else if (kind === "image") {
-      setSelectedMode("qr");
+    if (file.size > MAX_SERVERLESS_UPLOAD_BYTES) {
+      setScanError(
+        `"${file.name}" (${formatAssetSize(file.size)}) exceeds the 3 MB serverless upload limit (4.5 MB JSON cap). Please upload a smaller file under 3 MB, or use Live Call Co-Pilot for long call recordings.`,
+      );
+      return;
+    }
+
+    setPreparingAsset(file.name);
+    try {
+      const dataUrl = await fileToDataUrl(file);
+
+      let kind: AttachedAsset["kind"] = forcedKind ?? "image";
+      if (!forcedKind) {
+        if (
+          file.type.startsWith("audio/") ||
+          /\.(mp3|wav|ogg|m4a|aac)$/.test(lowerName)
+        ) {
+          kind = "audio";
+        } else if (
+          file.type === "application/pdf" ||
+          lowerName.endsWith(".pdf")
+        ) {
+          kind = "pdf";
+        } else if (file.type.startsWith("image/")) {
+          const qrCheck = await inspectUpiQrBlobInBrowser(file);
+          kind = qrCheck.ok ? "qr" : "image";
+        }
+      }
+
+      setAsset({
+        kind,
+        fileName: file.name,
+        mimeType: file.type || "application/octet-stream",
+        base64DataUrl: dataUrl,
+        sizeBytes: file.size,
+      });
+      if (kind === "audio" || kind === "qr") {
+        setSelectedMode(kind);
+      } else if (kind === "image") {
+        setSelectedMode("qr");
+      }
+    } catch (err) {
+      setScanError(
+        err instanceof Error
+          ? err.message
+          : `Failed to load "${file.name}" for inspection.`,
+      );
+    } finally {
+      setPreparingAsset(null);
     }
   }
 
@@ -1039,6 +1114,7 @@ export function UnifiedScanner({
                       className="sr-only"
                       onChange={(e) => {
                         const f = e.target.files?.[0];
+                        e.target.value = "";
                         if (f) void handleFileSelected(f);
                       }}
                     />
@@ -1053,6 +1129,7 @@ export function UnifiedScanner({
                       className="sr-only"
                       onChange={(e) => {
                         const f = e.target.files?.[0];
+                        e.target.value = "";
                         if (f) void handleFileSelected(f, "qr");
                       }}
                     />
@@ -1067,6 +1144,7 @@ export function UnifiedScanner({
                       className="sr-only"
                       onChange={(e) => {
                         const f = e.target.files?.[0];
+                        e.target.value = "";
                         if (f) void handleFileSelected(f, "audio");
                       }}
                     />
@@ -1081,6 +1159,7 @@ export function UnifiedScanner({
                       className="sr-only"
                       onChange={(e) => {
                         const f = e.target.files?.[0];
+                        e.target.value = "";
                         if (f) void handleFileSelected(f, "apk");
                       }}
                     />
@@ -1089,6 +1168,15 @@ export function UnifiedScanner({
               </div>
             </div>
           </div>
+
+          {preparingAsset && (
+            <div className="mt-3 flex items-center gap-2 rounded-lg border border-cyan-500/35 bg-[#0A111D] px-3.5 py-2 font-mono text-xs text-cyan-300">
+              <Activity className="h-3.5 w-3.5 animate-pulse" />
+              <span>
+                Slicing manifest header from {preparingAsset} without loading full binary...
+              </span>
+            </div>
+          )}
 
           {asset && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-500/35 bg-[#0A111D] px-3.5 py-2 text-xs">
@@ -1110,8 +1198,13 @@ export function UnifiedScanner({
                     {asset.fileName}
                   </span>
                   <span className="ml-2 font-mono text-slate-400">
-                    ({Math.max(1, Math.round(asset.sizeBytes / 1024))} KB)
+                    ({formatAssetSize(asset.sizeBytes)})
                   </span>
+                  {asset.manifestExtractedOnly && asset.payloadSizeBytes && (
+                    <span className="ml-2 rounded border border-cyan-500/35 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-cyan-300">
+                      MANIFEST SLICE: {formatAssetSize(asset.payloadSizeBytes)}
+                    </span>
+                  )}
                 </div>
               </div>
               <button
@@ -1185,6 +1278,7 @@ export function UnifiedScanner({
               type="button"
               disabled={
                 scanning ||
+                preparingAsset !== null ||
                 (!rawText.trim() && !explicitUrl.trim() && !asset)
               }
               onClick={() =>

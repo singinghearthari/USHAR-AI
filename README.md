@@ -12,6 +12,7 @@
 </p>
 
 <p>
+  <a href="https://ushar.vercel.app"><img src="https://img.shields.io/badge/Live_Demo-ushar.vercel.app-10b981?style=for-the-badge&logo=vercel&logoColor=020617" alt="Live Demo on Vercel" /></a>
   <a href="#system-architecture"><img src="https://img.shields.io/badge/Next.js-16.5-020617?style=for-the-badge&logo=nextdotjs&logoColor=34d399" alt="Next.js 16.5" /></a>
   <a href="#tech-stack--model-routing"><img src="https://img.shields.io/badge/React-19.3-020617?style=for-the-badge&logo=react&logoColor=38bdf8" alt="React 19.3" /></a>
   <a href="#tech-stack--model-routing"><img src="https://img.shields.io/badge/TypeScript-5.8-020617?style=for-the-badge&logo=typescript&logoColor=38bdf8" alt="TypeScript 5.8" /></a>
@@ -19,7 +20,7 @@
   <a href="#2-multi-modal-deterministic-forensics"><img src="https://img.shields.io/badge/Safe_Browsing-v5_Protobuf-062027?style=for-the-badge&logo=googlechrome&logoColor=34d399" alt="Google Safe Browsing v5" /></a>
   <a href="#database-schema--security-architecture"><img src="https://img.shields.io/badge/Supabase-Postgres_%2B_RLS-020617?style=for-the-badge&logo=supabase&logoColor=34d399" alt="Supabase Postgres RLS" /></a>
   <a href="#database-schema--security-architecture"><img src="https://img.shields.io/badge/Firebase-Auth_%2B_FCM_v1-020617?style=for-the-badge&logo=firebase&logoColor=fbbf24" alt="Firebase Auth & FCM" /></a>
-  <a href="#verification--test-suite"><img src="https://img.shields.io/badge/Tests-30%2F30_Passing-064e3b?style=for-the-badge&logo=checkmarx&logoColor=6ee7b7" alt="30 of 30 Tests Passing" /></a>
+  <a href="#verification--test-suite"><img src="https://img.shields.io/badge/Tests-32%2F32_Passing-064e3b?style=for-the-badge&logo=checkmarx&logoColor=6ee7b7" alt="32 of 32 Tests Passing" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-0f172a?style=for-the-badge" alt="MIT License" /></a>
 </p>
 
@@ -201,8 +202,9 @@ flowchart LR
 * **UPI QR Code Pre-Flight Inspector (`src/lib/forensics/upiQrInspector.ts`, `upiQrServerDecoder.ts`):**
   * Decodes QR payloads from browser RGBA canvases (`jsqr`) or server PNG/JPEG buffers (`pngjs` + `jpeg-js`).
   * Flags **`upi://collect`**, **`upi://mandate`**, and `mode=04` traps masquerading as refunds/cashback/courier claims, inspects Payee VPA (`pa`), Payee Name (`pn`), Amount (`am`), Note (`tn`), personal P2P handles (`@okicici`, `@ybl`, `@paytm`, mobile-number VPAs), and missing Merchant Category Codes (`mc`).
-* **Static Binary `.apk` / `.zip` Inspector (`src/lib/forensics/apkInspector.ts`):**
-  * Safely parses `.apk` and nested `.zip` archives (up to 80 MB archive / 10 MB manifest) with a custom **Android Binary XML (`AXML` / `RES_XML_TYPE`)** + UTF-8/UTF-16 string-pool parser alongside text XML fallback—without ever executing APK code.
+* **Static Binary `.apk` / `.zip` Inspector (`src/lib/forensics/apkInspector.ts`, `apkClientExtractor.ts`):**
+  * **Client `Blob.slice()` Manifest Extraction:** For large Android packages (100 MB–2 GB+), `extractLightweightApkFromBlob()` slices only the ZIP End-of-Central-Directory (including ZIP64), Central Directory, and `AndroidManifest.xml` (plus `classes*.dex` presence) in-browser via `DecompressionStream("deflate-raw")`—avoiding browser tab OOM crashes and keeping serverless uploads well below Vercel's 4.5 MB payload cap.
+  * Safely parses `.apk` and nested `.zip` archives with a custom **Android Binary XML (`AXML` / `RES_XML_TYPE`)** + UTF-8/UTF-16 string-pool parser alongside text XML fallback—without ever executing APK code.
   * Identifies lethal spyware/overlay permission combos (`READ_SMS` + `RECEIVE_SMS` + `BIND_ACCESSIBILITY_SERVICE`, `REQUEST_INSTALL_PACKAGES`, `SYSTEM_ALERT_WINDOW`, `READ_CALL_LOG`, `RECEIVE_BOOT_COMPLETED`), exported receivers/services, `debuggable` / `usesCleartextTraffic` flags, DEX bytecode presence, and embedded nested APKs.
 * **SynthID & C2PA Media Provenance (`src/lib/forensics/mediaProvenance.ts`):**
   * Scans uploaded images, audio, and video (up to 20 MB) across container header/tail windows for **C2PA JUMBF UUID** bytes (`d8fec3d6-1b0e-483c-9297-5828877ec481`), Adobe XMP packets, IPTC `DigitalSourceType` declarations (`trainedAlgorithmicMedia`, `compositeWithTrainedAlgorithmicMedia`), and generator tags (SynthID, Google DeepMind, Imagen, Veo, Lyria, OpenAI/DALL-E/Sora, ElevenLabs, Adobe Firefly, Midjourney, Stable Diffusion, Runway, NVIDIA, Kakao).
@@ -255,7 +257,7 @@ flowchart LR
 | **Binary Forensics** | `jsqr`, `pngjs`, `jpeg-js`, `jszip`, `qrcode` | Verified in `package.json` | QR image decoding, binary `.apk` AXML parsing, demo cartridge synthesis |
 | **Database & Auth** | Supabase + `jose` | `@supabase/supabase-js ^2.120.0`, `jose ^6.3.0` | PostgreSQL persistence, RLS policies, remote JWKS JWT verification |
 | **Identity & Push** | Firebase Spark (`firebase`) | `^13.4.0` | Google Sign-In, Guest Demo Auth, FCM Web Push + HTTP v1 OAuth2 dispatch |
-| **Validation & Tests** | `zod` + `tsx` (`node:test`) | `zod ^4.6.7`, `tsx ^4.23.15` | Strict env/payload validation and 30-case automated verification suite |
+| **Validation & Tests** | `zod` + `tsx` (`node:test`) | `zod ^4.6.7`, `tsx ^4.23.15` | Strict env/payload validation and 32-case automated verification suite |
 
 ---
 
@@ -384,6 +386,7 @@ USHAR-AI/
         │   ├── client.ts                           # Firebase Auth (Google/Guest) & FCM client
         │   └── fcmAdmin.ts                         # Server OAuth2 JWT -> FCM HTTP v1 dispatcher
         ├── forensics/
+        │   ├── apkClientExtractor.ts               # Browser Blob.slice() manifest-only ZIP/APK extractor
         │   ├── apkInspector.ts                     # Binary AXML / ZIP static APK inspector
         │   ├── mediaProvenance.ts                  # C2PA JUMBF, Adobe XMP & IPTC metadata scanner
         │   ├── upiQrInspector.ts                   # UPI URI & collect-trap analyzer
@@ -430,7 +433,7 @@ npm install
 
 ### 2. Configure Environment Variables
 
-Create a `.env` file in the project root (see [`API.MD`](./API.MD) for a complete template). Every variable below is strictly validated at runtime by [`src/lib/env.ts`](./src/lib/env.ts):
+Create a `.env` file in the project root (see [`sample.env`](./sample.env) for a starting template, ensuring variable names match [`src/lib/env.ts`](./src/lib/env.ts) below):
 
 | Scope | Variable | Example / Default | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -483,7 +486,7 @@ npm run typecheck
 # ESLint Next.js Core Web Vitals + TypeScript check
 npm run lint
 
-# Full 12-suite, 30-test verification run
+# Full 13-suite, 32-test verification run
 npm test
 
 # Production bundle build
@@ -493,12 +496,12 @@ npm run build
 | Test Module | Suites Covered | Verified Checks |
 | :--- | :--- | :--- |
 | [`guardrails.test.ts`](./src/lib/security/__tests__/guardrails.test.ts) | `piiMasker` &amp; `saifSanitizer` | Verhoeff Aadhaar checksums, PAN/Bank/IFSC/OTP/Mobile masking, helpline preservation, zero-width &amp; CSS white-on-white injection blocking, `<UNTRUSTED_DATA>` isolation |
-| [`forensics.test.ts`](./src/lib/forensics/__tests__/forensics.test.ts) | URL, UPI QR, APK &amp; Media Provenance | SSRF private/metadata IP blocking, Levenshtein typosquatting, `jsQR` P2P/collect traps, binary `AXML` spyware detection, C2PA/XMP/IPTC extraction |
+| [`forensics.test.ts`](./src/lib/forensics/__tests__/forensics.test.ts) | URL, UPI QR, APK &amp; Media Provenance | SSRF private/metadata IP blocking, Levenshtein typosquatting, `jsQR` P2P/collect traps, binary `AXML` spyware detection, 380 MB `Blob.slice()` APK manifest extraction, C2PA/XMP/IPTC extraction |
 | [`orchestrator.test.ts`](./src/lib/ai/__tests__/orchestrator.test.ts) | `offlineScanner` &amp; Red-Flag Reconciler | Trilingual EN/TA/HI offline Digital Arrest / UPI / APK / TLD rules and deterministic 0-based inline phrase offset mapping |
 | [`watchAndLive.test.ts`](./src/lib/watch/__tests__/watchAndLive.test.ts) | `liveAudioSession` &amp; `retroactiveWatchService` | Coercion script detection, 48 kHz to 16 kHz PCM downsampling, Supabase watch escalation &amp; FCM alert trigger on verdict flip |
 | [`response.test.ts`](./src/lib/response/__tests__/response.test.ts) | `triagePacket` &amp; Guardian Alerts | DoT Chakshu 30-day packet, Golden-Hour 1930 &amp; RBI Ombudsman packet, binary `%PDF-1.4` validation, EN/TA guardian alert formatting |
 
-> **Latest Verification Snapshot:** `npm run typecheck` (passed), `npm run lint` (passed), and `npm test` (**12 suites · 30/30 tests passing · 0 skipped**).
+> **Latest Verification Snapshot:** `npm run typecheck` (passed), `npm run lint` (passed), and `npm test` (**13 suites · 32/32 tests passing · 0 skipped**).
 
 ---
 

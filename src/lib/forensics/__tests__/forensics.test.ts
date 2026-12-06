@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import JSZip from "jszip";
 import { PNG } from "pngjs";
+import {
+  extractLightweightApkFromBlob,
+  type SliceableBlob,
+} from "../apkClientExtractor";
 import { inspectApkOrZipBuffer } from "../apkInspector";
 import {
   analyzeMediaProvenance,
@@ -463,6 +467,186 @@ describe("SynthID & C2PA Media Provenance Analyzer", () => {
     assert.equal(badMimeRes.ok, false);
     if (!badMimeRes.ok) {
       assert.equal(badMimeRes.error.code, "UNSUPPORTED_MIME_TYPE");
+    }
+  });
+});
+
+describe("Streaming Blob.slice Large APK Manifest Extractor", () => {
+  it("extracts AndroidManifest.xml from a 380 MB sparse APK using < 256 KB reads", async () => {
+    const axml = buildTestBinaryAxml({
+      packageName: "com.fake.huge.rto.app",
+      permissions: [
+        "android.permission.READ_SMS",
+        "android.permission.RECEIVE_SMS",
+        "android.permission.BIND_ACCESSIBILITY_SERVICE",
+      ],
+      receiverName: "com.fake.huge.rto.OtpHarvester",
+      receiverAction: "android.provider.Telephony.SMS_RECEIVED",
+    });
+
+    const zip = new JSZip();
+    zip.file("AndroidManifest.xml", axml);
+    zip.file("classes.dex", Buffer.from("dex\n035\0"));
+    const baseApk = await zip.generateAsync({
+      type: "uint8array",
+      compression: "DEFLATE",
+    });
+
+    // Locate EOCD in baseApk and shift Central Directory by +380 MB to simulate huge assets + signing block
+    const view = new DataView(
+      baseApk.buffer,
+      baseApk.byteOffset,
+      baseApk.byteLength,
+    );
+    let eocdPos = -1;
+    for (let i = baseApk.length - 22; i >= 0; i--) {
+      if (view.getUint32(i, true) === 0x06054b50) {
+        eocdPos = i;
+        break;
+      }
+    }
+    assert.ok(eocdPos >= 0);
+
+    const origCdSize = view.getUint32(eocdPos + 12, true);
+    const origCdOffset = view.getUint32(eocdPos + 16, true);
+    const virtualGap = 380 * 1024 * 1024; // 380 MB
+
+    const shiftedTail = new Uint8Array(baseApk.subarray(origCdOffset));
+    const shiftedTailView = new DataView(
+      shiftedTail.buffer,
+      shiftedTail.byteOffset,
+      shiftedTail.byteLength,
+    );
+    const localEocdPos = eocdPos - origCdOffset;
+    shiftedTailView.setUint32(
+      localEocdPos + 16,
+      origCdOffset + virtualGap,
+      true,
+    );
+    assert.equal(shiftedTail.length >= origCdSize + 22, true);
+
+    let totalBytesSliced = 0;
+    const totalVirtualSize = baseApk.length + virtualGap;
+    const sparseBlob: SliceableBlob = {
+      size: totalVirtualSize,
+      slice(start = 0, end = totalVirtualSize) {
+        const s = Math.max(0, start);
+        const e = Math.min(totalVirtualSize, end);
+        totalBytesSliced += Math.max(0, e - s);
+        return {
+          async arrayBuffer() {
+            const out = new Uint8Array(Math.max(0, e - s));
+            const headEnd = origCdOffset;
+            if (s < headEnd) {
+              const copyEnd = Math.min(e, headEnd);
+              out.set(baseApk.subarray(s, copyEnd), 0);
+            }
+            const tailStart = origCdOffset + virtualGap;
+            if (e > tailStart) {
+              const srcStart = Math.max(0, s - tailStart);
+              const srcEnd = Math.min(shiftedTail.length, e - tailStart);
+              const dstOffset = Math.max(0, tailStart - s);
+              if (srcEnd > srcStart) {
+                out.set(shiftedTail.subarray(srcStart, srcEnd), dstOffset);
+              }
+            }
+            return out.buffer;
+          },
+        };
+      },
+    };
+
+    const extracted = await extractLightweightApkFromBlob(
+      sparseBlob,
+      "Huge_380MB_App.apk",
+    );
+    assert.equal(extracted.ok, true);
+    assert.ok(
+      totalBytesSliced < 256 * 1024,
+      `Expected <256KB sliced, got ${totalBytesSliced} bytes`,
+    );
+
+    if (extracted.ok) {
+      assert.equal(extracted.extractionMode, "SLICE_MANIFEST_ONLY");
+      assert.equal(extracted.originalSizeBytes, totalVirtualSize);
+      assert.ok(extracted.lightweightSizeBytes < 10 * 1024);
+      assert.equal(extracted.hasDexBytecode, true);
+
+      const inspected = await inspectApkOrZipBuffer(
+        Buffer.from(extracted.lightweightBase64, "base64"),
+        "Huge_380MB_App.apk",
+      );
+      assert.equal(inspected.ok, true);
+      if (inspected.ok) {
+        assert.equal(inspected.data.packageName, "com.fake.huge.rto.app");
+        assert.equal(inspected.data.hasDexBytecode, true);
+        assert.equal(inspected.data.riskLevel, "HIGH_RISK_SCAM");
+        assert.ok(
+          inspected.data.threatBreakdown.some(
+            (t) => t.id === "LETHAL_SMS_OTP_HARVESTER",
+          ),
+        );
+      }
+    }
+  });
+
+  it("extracts nested .apk inside a .zip wrapper and handles invalid buffers cleanly", async () => {
+    const axml = buildTestBinaryAxml({
+      packageName: "com.nested.kyc.dropper",
+      permissions: [
+        "android.permission.READ_SMS",
+        "android.permission.RECEIVE_SMS",
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+      ],
+      receiverName: "com.nested.kyc.Receiver",
+      receiverAction: "android.provider.Telephony.SMS_RECEIVED",
+    });
+
+    const inner = new JSZip();
+    inner.file("AndroidManifest.xml", axml);
+    const innerBytes = await inner.generateAsync({ type: "uint8array" });
+
+    const outer = new JSZip();
+    outer.file("KYC_Update.apk", innerBytes);
+    const outerBytes = await outer.generateAsync({
+      type: "uint8array",
+      compression: "STORE",
+    });
+
+    const blob = new Blob([
+      outerBytes.buffer.slice(
+        outerBytes.byteOffset,
+        outerBytes.byteOffset + outerBytes.byteLength,
+      ) as ArrayBuffer,
+    ]);
+    const extracted = await extractLightweightApkFromBlob(
+      blob,
+      "KYC_Bundle.zip",
+    );
+    assert.equal(extracted.ok, true);
+    if (extracted.ok) {
+      assert.equal(extracted.nestedApkName, "KYC_Update.apk");
+      const inspected = await inspectApkOrZipBuffer(
+        Buffer.from(extracted.lightweightBase64, "base64"),
+        "KYC_Bundle.zip",
+      );
+      assert.equal(inspected.ok, true);
+      if (inspected.ok) {
+        assert.equal(inspected.data.nestedApkName, "KYC_Update.apk");
+        assert.equal(inspected.data.packageName, "com.nested.kyc.dropper");
+        assert.equal(inspected.data.riskLevel, "HIGH_RISK_SCAM");
+      }
+    }
+
+    const hugeInvalid = new Uint8Array(3 * 1024 * 1024);
+    const invalidBlob = new Blob([hugeInvalid]);
+    const invalidRes = await extractLightweightApkFromBlob(
+      invalidBlob,
+      "corrupt_3mb.apk",
+    );
+    assert.equal(invalidRes.ok, false);
+    if (!invalidRes.ok) {
+      assert.equal(invalidRes.error.code, "INVALID_ARCHIVE");
     }
   });
 });
